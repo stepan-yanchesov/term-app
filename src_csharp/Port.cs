@@ -13,12 +13,33 @@ namespace Seaport
             _portName = portName;
             _mainDock = new Dock();
         }
+        public Port(string portName, int dockNumber, double maxDepth)
+        {
+            _portName = portName;
+            _mainDock = new Dock(dockNumber, maxDepth);
+        }
+        public Port(Port other)
+        {
+            _portName = other._portName;
+            _mainDock = new Dock(other._mainDock.DockNumber, other._mainDock.Maxdepth);
+        }
         public string PortName => _portName;
+        public void SetPortName(string newName)
+        {
+            if (!string.IsNullOrWhiteSpace(newName))
+            {
+                _portName = newName;
+            }
+        }
         public void OpenPort()
         {
             Console.WriteLine($"[Действие] Порт '{_portName}' открыл навигацию.\n");
         }
-        public void DockShipInPort(Ship ship)
+        public void RegisterShip(BaseShip ship)
+        {
+            Console.WriteLine($"[Регистрация] Порт '{_portName}' зарегистрировал судно: {ship.Describe()}");
+        }
+        public void DockShipInPort(BaseShip ship)
         {
             Console.WriteLine($"Порт '{_portName}' перенаправляет корабль на причал.\n");
             _mainDock.MoorShip(ship);
