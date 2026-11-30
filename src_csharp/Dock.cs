@@ -7,7 +7,7 @@ namespace Seaport
     {
         private int _dockNumber = 0;
         private double _maxDepth = 0.0;
-        private Ship? _currentShip = null;
+        private BaseShip? _currentShip = null;
         public Dock() { }
         public Dock(int  dockNumber, double maxDepth)
         {
@@ -31,7 +31,7 @@ namespace Seaport
                 }
             }
         }
-        public void MoorShip(Ship ship)
+        public void MoorShip(BaseShip ship)
         {
             if (_currentShip != null)
             {
