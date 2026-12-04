@@ -2,7 +2,7 @@ using System;
 
 namespace Seaport
 {
-    public abstract class BaseShip
+    public abstract class BaseShip : IComparable<BaseShip>
     {
         private const string BASE_NAME = "Unknown ship";
         private const string BASE_CARGO = "None";
@@ -12,6 +12,7 @@ namespace Seaport
         private readonly int _id;
         private string _name;
         private string _cargoType;
+        private IPortTariffPolicy _tariffPolicy;
 
         protected double _cargoWeight;
         protected Port _homePort;
@@ -21,22 +22,20 @@ namespace Seaport
         {
         }
 
-        protected BaseShip(string name, string baseCargo, double cargoWeight, Port? homePort = null)
+        protected BaseShip(string name, string baseCargo, double cargoWeight,
+                           Port? homePort = null, IPortTariffPolicy? tariffPolicy = null)
         {
+            if (cargoWeight < 0.0)
+            {
+                throw new PortOperationException("Вес груза не может быть отрицательным!", name, 102);
+            }
+
             this._id = ++_shipCounter;
             this._name = name;
             this._cargoType = baseCargo;
+            this._cargoWeight = cargoWeight;
             this._homePort = homePort ?? new Port();
-
-            if (cargoWeight < 0.0)
-            {
-                Console.WriteLine("[Ошибка] Вес груза не может быть отрицательным. Установлено значение 0.0.");
-                this._cargoWeight = 0.0;
-            }
-            else
-            {
-                this._cargoWeight = cargoWeight;
-            }
+            this._tariffPolicy = tariffPolicy ?? new StandardTariffPolicy();
         }
 
         protected BaseShip(BaseShip other)
@@ -46,6 +45,7 @@ namespace Seaport
             this._cargoType = other._cargoType;
             this._cargoWeight = other._cargoWeight;
             this._homePort = new Port(other._homePort);
+            this._tariffPolicy = other._tariffPolicy;
         }
 
         public int Id => _id;
@@ -53,6 +53,7 @@ namespace Seaport
         public string CargoType => _cargoType;
         public double CargoWeight => _cargoWeight;
         public string PortName => _homePort.PortName;
+        public string TariffPolicyName => _tariffPolicy.PolicyName;
 
         public static int GetTotalShipsCreated() => _shipCounter;
 
@@ -62,25 +63,46 @@ namespace Seaport
         }
 
         public abstract double CalculatePortFee();
-
         public abstract BaseShip DeepCopy();
-
-        public BaseShip ShallowCopy()
-        {
-            return (BaseShip)this.MemberwiseClone();
-        }
+        public abstract void LoadCargo(double amount, string cargoType);
 
         public virtual string Describe()
         {
             return $"{FormatHeader()} | Груз: {_cargoType}, Вес: {_cargoWeight} т.";
         }
 
+        public string GetCategory()
+        {
+            return "Базовое морское судно (BaseShip)";
+        }
+
+        public void SetTariffPolicy(IPortTariffPolicy policy)
+        {
+            _tariffPolicy = policy ?? throw new PortOperationException("Тарифная политика не может быть null!", _name, 103);
+            Console.WriteLine($"[Тариф] Для судна \"{_name}\" установлена политика: {_tariffPolicy.PolicyName}");
+        }
+
+        public double CalculateFinalPortFee()
+        {
+            return _tariffPolicy.ApplyTariff(CalculatePortFee());
+        }
+
+        public int CompareTo(BaseShip? other)
+        {
+            if (other == null) return 1;
+            return CalculateFinalPortFee().CompareTo(other.CalculateFinalPortFee());
+        }
+
+        public BaseShip ShallowCopy()
+        {
+            return (BaseShip)this.MemberwiseClone();
+        }
+
         public virtual void UnloadCargo(double amount)
         {
-            if (amount < 0.0 || amount > CargoWeight)
+            if (amount <= 0.0 || amount > CargoWeight)
             {
-                Console.WriteLine("[Отказ] С корабля невозможно выгрузить отрицательный или больший груз, который на нём находится.\n");
-                return;
+                throw new PortOperationException("Невозможно выгрузить отрицательный или превышающий наличие груз!", _name, 105);
             }
             _cargoWeight -= amount;
             Console.WriteLine($"[Успех] С корабля '{_name}' выгружено {amount} т.\n");
