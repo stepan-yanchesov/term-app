@@ -1,7 +1,6 @@
 #include "BaseShip.hpp"
 #include <iostream>
 #include <sstream>
-#include <stdexcept>
 #include <utility>
 
 namespace seaport
@@ -15,28 +14,35 @@ namespace seaport
         m_cargoType("Пусто"),
         m_isAtSea(false),
         m_id(++s_shipCounter),
-        m_port(std::make_shared<Port>())
+        m_port(std::make_shared<Port>()),
+        m_tariffPolicy(std::make_unique<StandardTariffPolicy>())
     {
         std::cout << "[BaseShip] Конструктор по умолчанию (ID: " << m_id << ")\n";
     }
 
     BaseShip::BaseShip(const std::string& name, double displacement, double cargoWeight,
-        const std::string& cargoType, std::shared_ptr<Port> port)
+        const std::string& cargoType, std::shared_ptr<Port> port,
+        std::unique_ptr<IPortTariffPolicy> tariffPolicy)
         : m_name(name),
         m_displacement(displacement),
         m_cargoWeight(cargoWeight),
         m_cargoType(cargoType),
         m_isAtSea(false),
         m_id(++s_shipCounter),
-        m_port(std::move(port))
+        m_port(std::move(port)),
+        m_tariffPolicy(tariffPolicy ? std::move(tariffPolicy) : std::make_unique<StandardTariffPolicy>())
     {
         if (displacement <= 0)
         {
-            throw std::invalid_argument("Водоизмещение должно быть положительным!");
+            throw PortOperationException("Водоизмещение должно быть положительным!", name, 101);
         }
-        if (cargoWeight < 0 || cargoWeight > displacement)
+        if (cargoWeight < 0)
         {
-            throw std::invalid_argument("Некорректный вес груза!");
+            throw PortOperationException("Вес груза не может быть отрицательным!", name, 102);
+        }
+        if (cargoWeight > displacement)
+        {
+            throw CargoOverloadException("Начальный вес груза превышает водоизмещение!", name, cargoWeight - displacement);
         }
         if (!m_port)
         {
@@ -52,7 +58,8 @@ namespace seaport
         m_cargoType(other.m_cargoType),
         m_isAtSea(other.m_isAtSea),
         m_id(++s_shipCounter),
-        m_port(other.m_port ? std::make_shared<Port>(*other.m_port) : nullptr)
+        m_port(other.m_port ? std::make_shared<Port>(*other.m_port) : nullptr),
+        m_tariffPolicy(other.m_tariffPolicy ? other.m_tariffPolicy->ClonePolicy() : std::make_unique<StandardTariffPolicy>())
     {
         std::cout << "[BaseShip] Конструктор глубокого копирования: " << m_name << " (ID: " << m_id << ")\n";
     }
@@ -64,7 +71,8 @@ namespace seaport
         m_cargoType(other.m_cargoType),
         m_isAtSea(other.m_isAtSea),
         m_id(++s_shipCounter),
-        m_port(other.m_port)
+        m_port(other.m_port),
+        m_tariffPolicy(other.m_tariffPolicy ? other.m_tariffPolicy->ClonePolicy() : std::make_unique<StandardTariffPolicy>())
     {
         std::cout << "[BaseShip] Конструктор поверхностного копирования: " << m_name << " (ID: " << m_id << ")\n";
     }
@@ -76,7 +84,8 @@ namespace seaport
         m_cargoType(std::move(other.m_cargoType)),
         m_isAtSea(other.m_isAtSea),
         m_id(other.m_id),
-        m_port(std::move(other.m_port))
+        m_port(std::move(other.m_port)),
+        m_tariffPolicy(std::move(other.m_tariffPolicy))
     {
         other.m_displacement = 0.0;
         other.m_cargoWeight = 0.0;
@@ -96,6 +105,7 @@ namespace seaport
         m_cargoType = other.m_cargoType;
         m_isAtSea = other.m_isAtSea;
         m_port = other.m_port ? std::make_shared<Port>(*other.m_port) : nullptr;
+        m_tariffPolicy = other.m_tariffPolicy ? other.m_tariffPolicy->ClonePolicy() : std::make_unique<StandardTariffPolicy>();
         return *this;
     }
 
@@ -112,6 +122,7 @@ namespace seaport
         m_isAtSea = other.m_isAtSea;
         m_id = other.m_id;
         m_port = std::move(other.m_port);
+        m_tariffPolicy = std::move(other.m_tariffPolicy);
 
         other.m_displacement = 0.0;
         other.m_cargoWeight = 0.0;
@@ -119,7 +130,7 @@ namespace seaport
         return *this;
     }
 
-    BaseShip::~BaseShip()
+    BaseShip::~BaseShip() noexcept
     {
         std::cout << "[BaseShip] Виртуальный деструктор: " << m_name << " (ID: " << m_id << ")\n";
     }
@@ -140,15 +151,42 @@ namespace seaport
         return oss.str();
     }
 
+    std::string BaseShip::GetCategory() const
+    {
+        return "Базовое морское судно (BaseShip)";
+    }
+
+    void BaseShip::SetTariffPolicy(std::unique_ptr<IPortTariffPolicy> policy)
+    {
+        if (!policy)
+        {
+            throw PortOperationException("Попытка установить пустую тарифную политику!", m_name, 103);
+        }
+        m_tariffPolicy = std::move(policy);
+        std::cout << "[Тариф] Для судна \"" << m_name << "\" установлена политика: "
+            << m_tariffPolicy->GetPolicyName() << "\n";
+    }
+
+    double BaseShip::CalculateFinalPortFee() const
+    {
+        double rawFee = CalculatePortFee();
+        return m_tariffPolicy ? m_tariffPolicy->ApplyTariff(rawFee) : rawFee;
+    }
+
+    std::string BaseShip::GetTariffPolicyName() const
+    {
+        return m_tariffPolicy ? m_tariffPolicy->GetPolicyName() : "Без тарифа";
+    }
+
     void BaseShip::UnloadCargo(double weight)
     {
         if (m_isAtSea)
         {
-            throw std::logic_error("Нельзя разгружать судно в открытом море!");
+            throw PortOperationException("Нельзя разгружать судно в открытом море!", m_name, 104);
         }
         if (weight <= 0)
         {
-            throw std::invalid_argument("Вес выгрузки должен быть положительным!");
+            throw PortOperationException("Вес выгрузки должен быть положительным!", m_name, 105);
         }
         if (weight > m_cargoWeight)
         {
@@ -195,11 +233,11 @@ namespace seaport
     {
         if (!m_port)
         {
-            throw std::logic_error("У судна не назначен порт!");
+            throw PortOperationException("У судна не назначен порт приписки!", m_name, 106);
         }
         if (m_isAtSea)
         {
-            throw std::logic_error("Нельзя зарегистрировать в порту судно, находящееся в море!");
+            throw PortOperationException("Нельзя зарегистрировать в порту судно, находящееся в море!", m_name, 107);
         }
         m_port->RegisterShip(*this);
     }
