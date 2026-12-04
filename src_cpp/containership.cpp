@@ -2,7 +2,6 @@
 #include <cmath>
 #include <iostream>
 #include <sstream>
-#include <stdexcept>
 #include <utility>
 
 namespace seaport
@@ -11,7 +10,8 @@ namespace seaport
         : BaseShip(),
         m_maxContainers(50),
         m_currentContainers(0),
-        m_standardContainerWeight(DEFAULT_CONTAINER_WEIGHT)
+        m_standardContainerWeight(DEFAULT_CONTAINER_WEIGHT),
+        m_inspectionCleared(false)
     {
         m_cargoType = "Контейнеры (TEU)";
         std::cout << "[ContainerShip] Конструктор по умолчанию (ID: " << m_id << ")\n";
@@ -19,24 +19,27 @@ namespace seaport
 
     ContainerShip::ContainerShip(const std::string& name, double displacement, int maxContainers,
         int currentContainers, std::shared_ptr<Port> port,
-        double standardContainerWeight)
+        double standardContainerWeight,
+        std::unique_ptr<IPortTariffPolicy> tariffPolicy)
         : BaseShip(name, displacement, currentContainers* standardContainerWeight,
-            "Контейнеры (TEU)", std::move(port)),
+            "Контейнеры (TEU)", std::move(port), std::move(tariffPolicy)),
         m_maxContainers(maxContainers),
         m_currentContainers(currentContainers),
-        m_standardContainerWeight(standardContainerWeight)
+        m_standardContainerWeight(standardContainerWeight),
+        m_inspectionCleared(false)
     {
         if (standardContainerWeight <= 0)
         {
-            throw std::invalid_argument("Стандартный вес контейнера должен быть положительным!");
+            throw PortOperationException("Стандартный вес контейнера должен быть положительным!", name, 201);
         }
         if (maxContainers <= 0)
         {
-            throw std::invalid_argument("Вместимость контейнеров должна быть положительной!");
+            throw PortOperationException("Вместимость контейнеров должна быть положительной!", name, 202);
         }
         if (currentContainers < 0 || currentContainers > maxContainers)
         {
-            throw std::invalid_argument("Некорректное количество контейнеров!");
+            throw CargoOverloadException("Некорректное количество контейнеров!", name,
+                (currentContainers - maxContainers) * standardContainerWeight);
         }
         std::cout << "[ContainerShip] Параметризованный конструктор: " << m_name
             << " (макс. " << m_maxContainers << " конт. по "
@@ -47,7 +50,8 @@ namespace seaport
         : BaseShip(other),
         m_maxContainers(other.m_maxContainers),
         m_currentContainers(other.m_currentContainers),
-        m_standardContainerWeight(other.m_standardContainerWeight)
+        m_standardContainerWeight(other.m_standardContainerWeight),
+        m_inspectionCleared(other.m_inspectionCleared)
     {
         std::cout << "[ContainerShip] Конструктор копирования: " << m_name << "\n";
     }
@@ -56,7 +60,8 @@ namespace seaport
         : BaseShip(other, tag),
         m_maxContainers(other.m_maxContainers),
         m_currentContainers(other.m_currentContainers),
-        m_standardContainerWeight(other.m_standardContainerWeight)
+        m_standardContainerWeight(other.m_standardContainerWeight),
+        m_inspectionCleared(other.m_inspectionCleared)
     {
         std::cout << "[ContainerShip] Конструктор поверхностного копирования: " << m_name << "\n";
     }
@@ -65,15 +70,17 @@ namespace seaport
         : BaseShip(std::move(other)),
         m_maxContainers(other.m_maxContainers),
         m_currentContainers(other.m_currentContainers),
-        m_standardContainerWeight(other.m_standardContainerWeight)
+        m_standardContainerWeight(other.m_standardContainerWeight),
+        m_inspectionCleared(other.m_inspectionCleared)
     {
         other.m_maxContainers = 0;
         other.m_currentContainers = 0;
         other.m_standardContainerWeight = 0.0;
+        other.m_inspectionCleared = false;
         std::cout << "[ContainerShip] Конструктор перемещения\n";
     }
 
-    ContainerShip::~ContainerShip()
+    ContainerShip::~ContainerShip() noexcept
     {
         std::cout << "[ContainerShip] Деструктор: " << m_name << " (ID: " << m_id << ")\n";
     }
@@ -89,7 +96,7 @@ namespace seaport
         m_maxContainers = other.m_maxContainers;
         m_currentContainers = other.m_currentContainers;
         m_standardContainerWeight = other.m_standardContainerWeight;
-        std::cout << "[ContainerShip] Оператор копирующего присваивания: " << m_name << "\n";
+        m_inspectionCleared = other.m_inspectionCleared;
         return *this;
     }
 
@@ -103,11 +110,12 @@ namespace seaport
         m_maxContainers = other.m_maxContainers;
         m_currentContainers = other.m_currentContainers;
         m_standardContainerWeight = other.m_standardContainerWeight;
+        m_inspectionCleared = other.m_inspectionCleared;
 
         other.m_maxContainers = 0;
         other.m_currentContainers = 0;
         other.m_standardContainerWeight = 0.0;
-        std::cout << "[ContainerShip] Оператор перемещающего присваивания\n";
+        other.m_inspectionCleared = false;
         return *this;
     }
 
@@ -115,11 +123,11 @@ namespace seaport
     {
         if (m_isAtSea)
         {
-            throw std::logic_error("Нельзя загружать контейнеровоз в открытом море!");
+            throw PortOperationException("Нельзя загружать контейнеровоз в открытом море!", m_name, 203);
         }
         if (weight <= 0)
         {
-            throw std::invalid_argument("Вес груза должен быть положительным!");
+            throw PortOperationException("Вес груза должен быть положительным!", m_name, 204);
         }
 
         int containersToAdd = static_cast<int>(std::ceil(weight / m_standardContainerWeight));
@@ -127,12 +135,14 @@ namespace seaport
 
         if (m_currentContainers + containersToAdd > m_maxContainers || m_cargoWeight + actualWeight > m_displacement)
         {
-            throw std::overflow_error("Превышена контейнеровместимость или грузоподъёмность судна!");
+            throw CargoOverloadException("Превышена контейнеровместимость или грузоподъёмность судна!",
+                m_name, (m_cargoWeight + actualWeight) - m_displacement);
         }
 
         m_currentContainers += containersToAdd;
         m_cargoWeight = m_currentContainers * m_standardContainerWeight;
         m_cargoType = type.empty() ? "Контейнеры (TEU)" : type;
+        m_inspectionCleared = false;
 
         std::cout << m_name << ": загружено " << containersToAdd << " конт. (по "
             << m_standardContainerWeight << " т, итого +" << actualWeight << " т). "
@@ -159,7 +169,7 @@ namespace seaport
     {
         if (count <= 0)
         {
-            throw std::invalid_argument("Количество контейнеров должно быть положительным!");
+            throw PortOperationException("Количество контейнеров должно быть положительным!", m_name, 205);
         }
         LoadCargo(count * m_standardContainerWeight, m_cargoType);
     }
@@ -168,11 +178,11 @@ namespace seaport
     {
         if (count <= 0)
         {
-            throw std::invalid_argument("Количество контейнеров должно быть положительным!");
+            throw PortOperationException("Количество контейнеров должно быть положительным!", m_name, 206);
         }
         if (count > m_currentContainers)
         {
-            throw std::logic_error("На борту нет столько контейнеров!");
+            throw PortOperationException("На борту нет столько контейнеров!", m_name, 207);
         }
         UnloadCargo(count * m_standardContainerWeight);
     }
@@ -195,11 +205,26 @@ namespace seaport
     std::string ContainerShip::Describe() const
     {
         std::ostringstream oss;
-        oss << FormatHeader() << " [Тип: Контейнеровоз]"
+        oss << FormatHeader() << " [Тип: Контейнеровоз FINAL]"
             << " | Контейнеры: " << m_currentContainers << "/" << m_maxContainers
             << " шт. (по " << m_standardContainerWeight << " т)"
-            << " | Общий вес груза: " << m_cargoWeight << " т"
-            << " | Сбор: " << CalculatePortFee() << " у.е.";
+            << " | Итоговый сбор: " << CalculateFinalPortFee() << " у.е. (" << GetTariffPolicyName() << ")";
         return oss.str();
+    }
+
+    std::string ContainerShip::GetCategory() const
+    {
+        return "Грузовой контейнеровоз (ContainerShip)";
+    }
+
+    std::string ContainerShip::PerformInspection()
+    {
+        if (m_isAtSea)
+        {
+            throw PortOperationException("Нельзя провести таможенный досмотр в открытом море!", m_name, 208);
+        }
+        m_inspectionCleared = true;
+        return "[Таможенный досмотр] Контейнеровоз \"" + m_name + "\": пломбы на "
+            + std::to_string(m_currentContainers) + " контейнерах проверены. Досмотр пройден.";
     }
 }
