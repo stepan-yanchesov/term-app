@@ -1,7 +1,6 @@
 #include "Tanker.hpp"
 #include <iostream>
 #include <sstream>
-#include <stdexcept>
 #include <utility>
 
 namespace seaport
@@ -9,7 +8,8 @@ namespace seaport
     Tanker::Tanker()
         : BaseShip(),
         m_tankCapacity(5000.0),
-        m_hasDoubleHull(true)
+        m_hasDoubleHull(true),
+        m_inspectionCleared(false)
     {
         m_cargoType = "Сырая нефть";
         std::cout << "[Tanker] Конструктор по умолчанию (ID: " << m_id << ")\n";
@@ -17,18 +17,20 @@ namespace seaport
 
     Tanker::Tanker(const std::string& name, double displacement, double cargoWeight,
         const std::string& liquidType, double tankCapacity, bool hasDoubleHull,
-        std::shared_ptr<Port> port)
-        : BaseShip(name, displacement, cargoWeight, liquidType, std::move(port)),
+        std::shared_ptr<Port> port,
+        std::unique_ptr<IPortTariffPolicy> tariffPolicy)
+        : BaseShip(name, displacement, cargoWeight, liquidType, std::move(port), std::move(tariffPolicy)),
         m_tankCapacity(tankCapacity),
-        m_hasDoubleHull(hasDoubleHull)
+        m_hasDoubleHull(hasDoubleHull),
+        m_inspectionCleared(false)
     {
         if (tankCapacity <= 0)
         {
-            throw std::invalid_argument("Объём танков должен быть положительным!");
+            throw PortOperationException("Объём танков должен быть положительным!", name, 301);
         }
         if (cargoWeight > tankCapacity)
         {
-            throw std::invalid_argument("Объём груза превышает вместимость танков!");
+            throw CargoOverloadException("Объём груза превышает вместимость танков!", name, cargoWeight - tankCapacity);
         }
         std::cout << "[Tanker] Параметризованный конструктор: " << m_name
             << " (танки: " << m_tankCapacity << " т, двойной корпус: "
@@ -38,7 +40,8 @@ namespace seaport
     Tanker::Tanker(const Tanker& other)
         : BaseShip(other),
         m_tankCapacity(other.m_tankCapacity),
-        m_hasDoubleHull(other.m_hasDoubleHull)
+        m_hasDoubleHull(other.m_hasDoubleHull),
+        m_inspectionCleared(other.m_inspectionCleared)
     {
         std::cout << "[Tanker] Конструктор копирования: " << m_name << "\n";
     }
@@ -46,7 +49,8 @@ namespace seaport
     Tanker::Tanker(const Tanker& other, ShallowCopyTag tag)
         : BaseShip(other, tag),
         m_tankCapacity(other.m_tankCapacity),
-        m_hasDoubleHull(other.m_hasDoubleHull)
+        m_hasDoubleHull(other.m_hasDoubleHull),
+        m_inspectionCleared(other.m_inspectionCleared)
     {
         std::cout << "[Tanker] Конструктор поверхностного копирования: " << m_name << "\n";
     }
@@ -54,14 +58,16 @@ namespace seaport
     Tanker::Tanker(Tanker&& other) noexcept
         : BaseShip(std::move(other)),
         m_tankCapacity(other.m_tankCapacity),
-        m_hasDoubleHull(other.m_hasDoubleHull)
+        m_hasDoubleHull(other.m_hasDoubleHull),
+        m_inspectionCleared(other.m_inspectionCleared)
     {
         other.m_tankCapacity = 0.0;
         other.m_hasDoubleHull = false;
+        other.m_inspectionCleared = false;
         std::cout << "[Tanker] Конструктор перемещения\n";
     }
 
-    Tanker::~Tanker()
+    Tanker::~Tanker() noexcept
     {
         std::cout << "[Tanker] Деструктор: " << m_name << " (ID: " << m_id << ")\n";
     }
@@ -76,7 +82,7 @@ namespace seaport
         BaseShip::operator=(other);
         m_tankCapacity = other.m_tankCapacity;
         m_hasDoubleHull = other.m_hasDoubleHull;
-        std::cout << "[Tanker] Оператор копирующего присваивания: " << m_name << "\n";
+        m_inspectionCleared = other.m_inspectionCleared;
         return *this;
     }
 
@@ -89,10 +95,11 @@ namespace seaport
         BaseShip::operator=(std::move(other));
         m_tankCapacity = other.m_tankCapacity;
         m_hasDoubleHull = other.m_hasDoubleHull;
+        m_inspectionCleared = other.m_inspectionCleared;
 
         other.m_tankCapacity = 0.0;
         other.m_hasDoubleHull = false;
-        std::cout << "[Tanker] Оператор перемещающего присваивания\n";
+        other.m_inspectionCleared = false;
         return *this;
     }
 
@@ -100,23 +107,25 @@ namespace seaport
     {
         if (m_isAtSea)
         {
-            throw std::logic_error("Нельзя перекачивать наливной груз в открытом море!");
+            throw PortOperationException("Нельзя перекачивать наливной груз в открытом море!", m_name, 302);
         }
         if (weight <= 0)
         {
-            throw std::invalid_argument("Масса наливного груза должна быть положительной!");
+            throw PortOperationException("Масса наливного груза должна быть положительной!", m_name, 303);
         }
         if (m_cargoWeight + weight > m_tankCapacity || m_cargoWeight + weight > m_displacement)
         {
-            throw std::overflow_error("Превышен объём танков или водоизмещение танкера!");
+            throw CargoOverloadException("Превышен объём танков или водоизмещение танкера!",
+                m_name, (m_cargoWeight + weight) - m_tankCapacity);
         }
         if (m_cargoWeight > 0 && m_cargoType != type)
         {
-            throw std::logic_error("Нельзя смешивать разные типы жидкостей в танках!");
+            throw PortOperationException("Нельзя смешивать разные типы жидкостей в танках!", m_name, 304);
         }
 
         m_cargoWeight += weight;
         m_cargoType = type;
+        m_inspectionCleared = false;
         std::cout << m_name << ": закачано " << weight << " т (" << m_cargoType
             << "). Заполнено: " << m_cargoWeight << "/" << m_tankCapacity << " т.\n";
     }
@@ -158,7 +167,27 @@ namespace seaport
         oss << BaseShip::Describe()
             << " | [Танкер] Танки: " << m_cargoWeight << "/" << m_tankCapacity << " т"
             << " | Двойной корпус: " << (m_hasDoubleHull ? "Да" : "Нет")
-            << " | Сбор: " << CalculatePortFee() << " у.е.";
+            << " | Итоговый сбор: " << CalculateFinalPortFee() << " у.е. (" << GetTariffPolicyName() << ")";
         return oss.str();
+    }
+
+    std::string Tanker::GetCategory() const
+    {
+        return "Наливной танкер (Tanker)";
+    }
+
+    std::string Tanker::PerformInspection()
+    {
+        if (m_isAtSea)
+        {
+            throw PortOperationException("Нельзя провести экологический досмотр танкера в море!", m_name, 305);
+        }
+        if (!m_hasDoubleHull && m_cargoWeight > 0)
+        {
+            throw PortOperationException("Гружёный однокорпусный танкер не прошёл экологический контроль!", m_name, 306);
+        }
+        m_inspectionCleared = true;
+        return "[Экологический досмотр] Танкер \"" + m_name + "\": герметичность танков ("
+            + m_cargoType + ") подтверждена.";
     }
 }

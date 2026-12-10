@@ -2,7 +2,9 @@
 
 #include <memory>
 #include <string>
+#include "IPortTariffPolicy.hpp"
 #include "Port.hpp"
+#include "PortOperationException.hpp"
 
 namespace seaport
 {
@@ -18,6 +20,7 @@ namespace seaport
         bool m_isAtSea;
         int m_id;
         std::shared_ptr<Port> m_port;
+        std::unique_ptr<IPortTariffPolicy> m_tariffPolicy;
 
         static int s_shipCounter;
 
@@ -33,17 +36,23 @@ namespace seaport
     public:
         BaseShip();
         BaseShip(const std::string& name, double displacement, double cargoWeight,
-            const std::string& cargoType, std::shared_ptr<Port> port);
+            const std::string& cargoType, std::shared_ptr<Port> port,
+            std::unique_ptr<IPortTariffPolicy> tariffPolicy = std::make_unique<StandardTariffPolicy>());
 
-        virtual ~BaseShip();
+        virtual ~BaseShip() noexcept;
 
         virtual void LoadCargo(double weight, const std::string& type) = 0;
         virtual void UnloadCargo(double weight) = 0;
-        virtual double CalculatePortFee() const = 0;
-        virtual std::unique_ptr<BaseShip> Clone() const = 0;
-        virtual std::unique_ptr<BaseShip> ShallowClone() const = 0;
+        [[nodiscard]] virtual double CalculatePortFee() const = 0;
+        [[nodiscard]] virtual std::unique_ptr<BaseShip> Clone() const = 0;
+        [[nodiscard]] virtual std::unique_ptr<BaseShip> ShallowClone() const = 0;
 
         [[nodiscard]] virtual std::string Describe() const;
+        [[nodiscard]] std::string GetCategory() const;
+
+        void SetTariffPolicy(std::unique_ptr<IPortTariffPolicy> policy);
+        [[nodiscard]] double CalculateFinalPortFee() const;
+        [[nodiscard]] std::string GetTariffPolicyName() const;
 
         void Depart();
         void Arrive();
