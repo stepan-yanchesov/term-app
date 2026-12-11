@@ -28,6 +28,14 @@ namespace seaport
         {
         }
 
+        template <typename TagType>
+        void PrintSummaryWithTag(const TagType& tag) const
+        {
+            std::cout << "[" << tag << "] Реестр \"" << m_registryTitle
+                << "\" | Количество судов: " << m_ships.size()
+                << " | Общий сбор: " << CalculateTotalRegistryFee() << " у.е.\n";
+        }
+
         void AddShip(std::unique_ptr<T> ship)
         {
             if (!ship)
@@ -147,5 +155,11 @@ namespace seaport
             });
 
         return *maxIt;
+    }
+    template <typename Number>
+        requires std::is_arithmetic_v<Number>
+    [[nodiscard]] double CalculateFeeWithTax(Number baseAmount, Number taxPercent)
+    {
+        return static_cast<double>(baseAmount) * (1.0 + static_cast<double>(taxPercent) / 100.0);
     }
 }

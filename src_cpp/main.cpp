@@ -124,25 +124,17 @@ int main()
             << " (ID #" << foundShip->GetId() << ")\n";
     }
 
-    std::cout << "Ассоциативный контейнер\n";
-    std::unordered_map<std::string, const BaseShip*> registryIndex = {
-        { "RU-LED-001", &generalFleet[0] },
-        { "RU-LED-002", &generalFleet[1] },
-        { "RU-LED-003", &generalFleet[2] },
-        { "RU-LED-004", &generalFleet[3] }
-    };
+    PortFee fee1(generalFleet[0].CalculateFinalPortFee());
+    PortFee fee2(generalFleet[1].CalculateFinalPortFee());
+    PortFee totalFee = fee1 + fee2;
+    totalFee += PortFee(150.0);
+    std::cout << "Суммарный сбор через + и +=: " << totalFee << "\n";
 
-    std::string searchRegCode = "RU-LED-003";
-    auto mapIt = registryIndex.find(searchRegCode);
-    if (mapIt != registryIndex.end())
-    {
-        std::cout << "Быстрый поиск по ключу \"" << searchRegCode << "\" в unordered_map:\n  "
-            << *(mapIt->second) << "\n";
-    }
-    else
-    {
-        std::cout << "Судно с кодом \"" << searchRegCode << "\" не найдено в картотеке.\n";
-    }
+    std::cout << "Расчёт с налогом (int): " << CalculateFeeWithTax(1000, 20) << " у.е.\n";
+    std::cout << "Расчёт с налогом (double): " << CalculateFeeWithTax(40500.5, 13.5) << " у.е.\n";
+
+    generalFleet.PrintSummaryWithTag("ОТЧЁТ-2026");
+    tankerRegistry.PrintSummaryWithTag(42);
 
     std::cout << "ЗАВЕРШЕНИЕ ПРОГРАММЫ\n";
     return 0;
