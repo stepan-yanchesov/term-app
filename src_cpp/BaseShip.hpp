@@ -4,6 +4,7 @@
 #include <string>
 #include "IPortTariffPolicy.hpp"
 #include "Port.hpp"
+#include <ostream>
 #include "PortOperationException.hpp"
 
 namespace seaport
@@ -72,5 +73,9 @@ namespace seaport
 
         static int GetTotalShipsCreated();
         static void ResetCounter();
+        bool operator==(const BaseShip& other) const;
+        bool operator!=(const BaseShip& other) const;
+        bool operator<(const BaseShip& other) const;
     };
+    std::ostream& operator<<(std::ostream& os, const BaseShip& ship);
 }
