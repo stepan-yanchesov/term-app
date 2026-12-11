@@ -294,4 +294,24 @@ namespace seaport
     {
         s_shipCounter = 0;
     }
+    bool BaseShip::operator==(const BaseShip& other) const
+    {
+        return m_name == other.m_name && m_cargoType == other.m_cargoType;
+    }
+
+    bool BaseShip::operator!=(const BaseShip& other) const
+    {
+        return !(*this == other);
+    }
+
+    bool BaseShip::operator<(const BaseShip& other) const
+    {
+        return CalculateFinalPortFee() < other.CalculateFinalPortFee();
+    }
+
+    std::ostream& operator<<(std::ostream& os, const BaseShip& ship)
+    {
+        os << ship.Describe();
+        return os;
+    }
 }
