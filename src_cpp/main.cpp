@@ -64,11 +64,6 @@ int main()
     std::cout << "generalFleet[0] != generalFleet[1]: "
         << (generalFleet[0] != generalFleet[1] ? "Различны (true)" : "Одинаковы (false)") << "\n";
 
-    std::cout << "Алгоритмы STL без ручных циклов\n";
-    generalFleet.SortByPortFee();
-    std::cout << "--- После сортировки по возрастанию портового сбора (std::sort) ---\n";
-    generalFleet.PrintAll();
-
     std::vector<const BaseShip*> fleetView = generalFleet.GetView();
 
     const BaseShip* heaviestShip = FindMaxByMetric(
