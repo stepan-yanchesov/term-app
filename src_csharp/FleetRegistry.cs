@@ -52,12 +52,25 @@ namespace Seaport
         }
     }
 
+     public void PrintSummaryWithTag<TTag>(TTag tag)
+        {
+            Console.WriteLine($"[{tag}] Реестр \"{_registryTitle}\" | Количество судов: {_ships.Count} | Общий сбор: {CalculateTotalRegistryFee():F2} у.е.");
+        }
+
     public static class FleetAnalytics
     {
         public static T? FindMaxByMetric<T>(IEnumerable<T> ships, Func<T, double> metricSelector)
             where T : BaseShip
         {
             return ships.OrderByDescending(metricSelector).FirstOrDefault();
+        }
+
+        public static double CalculateFeeWithTax<TNumber>(TNumber baseAmount, TNumber taxPercent)
+            where TNumber : struct, IConvertible
+        {
+            double amount = Convert.ToDouble(baseAmount);
+            double percent = Convert.ToDouble(taxPercent);
+            return amount * (1.0 + percent / 100.0);
         }
     }
 }

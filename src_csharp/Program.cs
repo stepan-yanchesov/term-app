@@ -63,31 +63,18 @@ namespace Seaport
             int containerShipsCount = allShips.Count(s => s is ContainerShip);
             BaseShip? foundShip = allShips.FirstOrDefault(s => s.Name == "Нева-Карго");
 
-            Console.WriteLine($"\nКоличество контейнеровозов в реестре (LINQ Count): {containerShipsCount}");
-            Console.WriteLine($"Суммарный сбор всего реестра (LINQ Sum): {generalFleet.CalculateTotalRegistryFee():F2} у.е.");
-            if (foundShip != null)
-            {
-                Console.WriteLine($"Найдено через LINQ FirstOrDefault: {foundShip.Name} (ID #{foundShip.Id})");
-            }
+            Console.WriteLine("Обобщённые методы для чисел");
+            PortFee fee1 = new PortFee(generalFleet[0].CalculateFinalPortFee());
+            PortFee fee2 = new PortFee(generalFleet[1].CalculateFinalPortFee());
+            PortFee totalFee = fee1 + fee2;
+            totalFee += new PortFee(150.0);
+            Console.WriteLine($"Суммарный сбор через + и +=: {totalFee}");
 
-            Console.WriteLine("Ассоциативный контейнер");
-            Dictionary<string, BaseShip> registryIndex = new Dictionary<string, BaseShip>
-            {
-                { "RU-LED-001", generalFleet[0] },
-                { "RU-LED-002", generalFleet[1] },
-                { "RU-LED-003", generalFleet[2] },
-                { "RU-LED-004", generalFleet[3] }
-            };
+            Console.WriteLine($"Расчёт с налогом (int): {FleetAnalytics.CalculateFeeWithTax(1000, 20):F2} у.е.");
+            Console.WriteLine($"Расчёт с налогом (double): {FleetAnalytics.CalculateFeeWithTax(40500.5, 13.5):F2} у.е.");
 
-            string searchCode = "RU-LED-002";
-            if (registryIndex.TryGetValue(searchCode, out BaseShip? shipByCode))
-            {
-                Console.WriteLine($"Быстрый поиск по ключу \"{searchCode}\" в Dictionary:\n  {shipByCode.Describe()}");
-            }
-            else
-            {
-                Console.WriteLine($"Судно с кодом \"{searchCode}\" не найдено.");
-            }
+            generalFleet.PrintSummaryWithTag("ОТЧЁТ-2026");
+            tankerRegistry.PrintSummaryWithTag(42);
         }
     }
 }
