@@ -76,6 +76,7 @@ namespace seaport
         bool operator==(const BaseShip& other) const;
         bool operator!=(const BaseShip& other) const;
         bool operator<(const BaseShip& other) const;
+        friend std::ostream& operator<<(std::ostream& os, const BaseShip& ship);
     };
-    friend std::ostream& operator<<(std::ostream& os, const BaseShip& ship);
+    std::ostream& operator<<(std::ostream& os, const BaseShip& ship);
 }
