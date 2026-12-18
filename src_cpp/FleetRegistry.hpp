@@ -4,8 +4,10 @@
 #include <concepts>
 #include <functional>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <numeric>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -20,20 +22,14 @@ namespace seaport
     {
     private:
         std::string m_registryTitle;
+        double m_heavyDisplacementThreshold{ 20000.0 };
         std::vector<std::unique_ptr<T>> m_ships;
 
     public:
-        explicit FleetRegistry(std::string title)
-            : m_registryTitle(std::move(title))
+        explicit FleetRegistry(std::string title, double heavyThreshold = 20000.0)
+            : m_registryTitle(std::move(title)),
+            m_heavyDisplacementThreshold(heavyThreshold)
         {
-        }
-
-        template <typename TagType>
-        void PrintSummaryWithTag(const TagType& tag) const
-        {
-            std::cout << "[" << tag << "] Реестр \"" << m_registryTitle
-                << "\" | Количество судов: " << m_ships.size()
-                << " | Общий сбор: " << CalculateTotalRegistryFee() << " у.е.\n";
         }
 
         void AddShip(std::unique_ptr<T> ship)
@@ -73,35 +69,25 @@ namespace seaport
             return *m_ships[index];
         }
 
-        [[nodiscard]] double CalculateTotalRegistryFee() const
+        [[nodiscard]] long long CountHeavyShips() const
         {
-            return std::accumulate(
-                m_ships.begin(),
-                m_ships.end(),
-                0.0,
-                [](double acc, const std::unique_ptr<T>& ship)
+            return std::ranges::count_if(m_ships, [this](const std::unique_ptr<T>& ship)
                 {
-                    return acc + ship->CalculateFinalPortFee();
+                    return ship->GetDisplacement() >= m_heavyDisplacementThreshold;
                 });
         }
 
         void SortByPortFee()
         {
-            std::sort(
-                m_ships.begin(),
-                m_ships.end(),
-                [](const std::unique_ptr<T>& a, const std::unique_ptr<T>& b)
+            std::ranges::sort(m_ships, [](const std::unique_ptr<T>& left, const std::unique_ptr<T>& right)
                 {
-                    return *a < *b;
+                    return left->CalculateFinalPortFee() < right->CalculateFinalPortFee();
                 });
         }
 
         [[nodiscard]] const T* FindFirst(const std::function<bool(const T&)>& predicate) const
         {
-            auto it = std::find_if(
-                m_ships.begin(),
-                m_ships.end(),
-                [&predicate](const std::unique_ptr<T>& ship)
+            auto it = std::ranges::find_if(m_ships, [&predicate](const std::unique_ptr<T>& ship)
                 {
                     return predicate(*ship);
                 });
@@ -109,13 +95,46 @@ namespace seaport
             return (it != m_ships.end()) ? it->get() : nullptr;
         }
 
+        [[nodiscard]] const T* FindMinFeeShip() const
+        {
+            if (m_ships.empty()) return nullptr;
+            auto it = std::ranges::min_element(m_ships, [](const auto& a, const auto& b)
+                {
+                    return a->CalculateFinalPortFee() < b->CalculateFinalPortFee();
+                });
+            return it->get();
+        }
+
+        [[nodiscard]] const T* FindMaxFeeShip() const
+        {
+            if (m_ships.empty()) return nullptr;
+            auto it = std::ranges::max_element(m_ships, [](const auto& a, const auto& b)
+                {
+                    return a->CalculateFinalPortFee() < b->CalculateFinalPortFee();
+                });
+            return it->get();
+        }
+
+        [[nodiscard]] bool HasAnyShipAtSea() const
+        {
+            return std::ranges::any_of(m_ships, [](const auto& ship)
+                {
+                    return ship->IsAtSea();
+                });
+        }
+
+        std::size_t RemoveShipsAtSea()
+        {
+            return std::erase_if(m_ships, [](const auto& ship)
+                {
+                    return ship->IsAtSea();
+                });
+        }
+
         void PrintAll() const
         {
             std::cout << "=== Реестр: " << m_registryTitle << " (единиц флота: " << m_ships.size() << ") ===\n";
-            std::for_each(
-                m_ships.begin(),
-                m_ships.end(),
-                [](const std::unique_ptr<T>& ship)
+            std::ranges::for_each(m_ships, [](const std::unique_ptr<T>& ship)
                 {
                     std::cout << "  * " << *ship << "\n";
                 });
@@ -125,41 +144,11 @@ namespace seaport
         {
             std::vector<const T*> view;
             view.reserve(m_ships.size());
-            std::transform(
-                m_ships.begin(),
-                m_ships.end(),
-                std::back_inserter(view),
-                [](const std::unique_ptr<T>& ship)
+            std::ranges::transform(m_ships, std::back_inserter(view), [](const std::unique_ptr<T>& ship)
                 {
                     return ship.get();
                 });
             return view;
         }
     };
-
-    template <typename T, typename MetricExtractor>
-        requires std::derived_from<T, BaseShip>&& std::invocable<MetricExtractor, const T&>
-    [[nodiscard]] const T* FindMaxByMetric(const std::vector<const T*>& ships, MetricExtractor extractor)
-    {
-        if (ships.empty())
-        {
-            return nullptr;
-        }
-
-        auto maxIt = std::max_element(
-            ships.begin(),
-            ships.end(),
-            [&extractor](const T* a, const T* b)
-            {
-                return extractor(*a) < extractor(*b);
-            });
-
-        return *maxIt;
-    }
-    template <typename Number>
-        requires std::is_arithmetic_v<Number>
-    [[nodiscard]] double CalculateFeeWithTax(Number baseAmount, Number taxPercent)
-    {
-        return static_cast<double>(baseAmount) * (1.0 + static_cast<double>(taxPercent) / 100.0);
-    }
 }
