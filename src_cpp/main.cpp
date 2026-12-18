@@ -1,15 +1,18 @@
+#include <algorithm>
 #include <iostream>
+#include <iterator>
 #include <memory>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "BaseShip.hpp"
 #include "ContainerShip.hpp"
 #include "Dock.hpp"
-#include "IInspectable.hpp"
+#include "FleetRegistry.hpp"
 #include "IPortTariffPolicy.hpp"
 #include "PilotBoat.hpp"
 #include "Port.hpp"
-#include "PortOperationException.hpp"
 #include "Tanker.hpp"
 
 using namespace seaport;
@@ -21,87 +24,113 @@ int main()
     auto spbPort = std::make_shared<Port>("Большой порт Санкт-Петербург", 1, 14.5);
     spbPort->OpenPort();
 
-    std::vector<std::unique_ptr<BaseShip>> fleet;
-    fleet.push_back(std::make_unique<ContainerShip>(
-        "Балтийский Экспресс", 25000.0, 500, 100, spbPort, 24.0));
-    fleet.push_back(std::make_unique<Tanker>(
-        "Северный Поток", 60000.0, 30000.0, "Сырая нефть", 45000.0, true, spbPort));
-    fleet.push_back(std::make_unique<PilotBoat>(
+    std::cout << "Обобщённый класс\n";
+    FleetRegistry<BaseShip> generalFleet("Общий флот порта Санкт-Петербург");
+
+    generalFleet.AddShip(std::make_unique<ContainerShip>(
+        "Балтийский Экспресс", 25000.0, 500, 120, spbPort, 24.0));
+    generalFleet.AddShip(std::make_unique<Tanker>(
+        "Северный Поток", 60000.0, 30000.0, "Сырая нефть", 45000.0, true, spbPort,
+        std::make_unique<EcoDiscountTariffPolicy>(0.20)));
+    generalFleet.AddShip(std::make_unique<PilotBoat>(
         "Лоцман-1", 120.0, 3, spbPort));
+    generalFleet.AddShip(std::make_unique<ContainerShip>(
+        "Нева-Карго", 18000.0, 300, 40, spbPort, 20.0));
 
-    std::cout << "Раннее и позднее связывание\n";
-    for (const auto& ship : fleet)
+    generalFleet.PrintAll();
+
+    FleetRegistry<Tanker> tankerRegistry("Реестр наливного флота");
+    tankerRegistry.AddShip(std::make_unique<Tanker>(
+        "Арктика-СПГ", 75000.0, 50000.0, "СПГ", 60000.0, true, spbPort));
+    tankerRegistry.AddShip(std::make_unique<Tanker>(
+        "Каспий-Ойл", 22000.0, 15000.0, "Мазут", 18000.0, false, spbPort));
+
+    std::cout << "\n";
+    tankerRegistry.PrintAll();
+
+    std::cout << "Перегрузка операторов\n";
+    std::cout << "Судно: " << generalFleet[0] << "\n";
+    std::cout << "Судно: " << generalFleet[2] << "\n";
+
+    if (generalFleet[2] < generalFleet[0])
     {
-        std::cout << "[Раннее связывание  GetCategory()]: " << ship->GetCategory() << "\n";
-
-        std::cout << "[Позднее связывание Describe()]:    " << ship->Describe() << "\n\n";
+        std::cout << "-> Сбор судна \"" << generalFleet[2].GetName()
+            << "\" меньше, чем у \"" << generalFleet[0].GetName() << "\".\n";
     }
 
-    std::cout << "Проверка типа\n";
-    for (const auto& ship : fleet)
+    ContainerShip copyForCompare("Балтийский Экспресс", 25000.0, 500, 120, spbPort, 24.0);
+    std::cout << "generalFleet[0] == copyForCompare: "
+        << (generalFleet[0] == copyForCompare ? "Равны (true)" : "Не равны (false)") << "\n";
+    std::cout << "generalFleet[0] != generalFleet[1]: "
+        << (generalFleet[0] != generalFleet[1] ? "Различны (true)" : "Одинаковы (false)") << "\n";
+
+    std::vector<const BaseShip*> fleetView = generalFleet.GetView();
+
+    const BaseShip* heaviestShip = FindMaxByMetric(
+        fleetView,
+        [](const BaseShip& s) { return s.GetDisplacement(); });
+
+    if (heaviestShip)
     {
-        if (auto* inspectable = dynamic_cast<IInspectable*>(ship.get()))
+        std::cout << "\n[Шаблонная функция FindMaxByMetric] Самое крупное судно по водоизмещению: "
+            << heaviestShip->GetName() << " (" << heaviestShip->GetDisplacement() << " т)\n";
+    }
+
+    std::vector<const BaseShip*> heavyCargoShips;
+    std::copy_if(
+        fleetView.begin(),
+        fleetView.end(),
+        std::back_inserter(heavyCargoShips),
+        [](const BaseShip* s) { return s->GetCargoWeight() > 1000.0; });
+
+    std::cout << "\n--- Фильтрация (std::copy_if): суда с весом груза > 1000 т (найдено: "
+        << heavyCargoShips.size() << ") ---\n";
+
+    std::vector<std::string> cargoSummaries;
+    std::transform(
+        heavyCargoShips.begin(),
+        heavyCargoShips.end(),
+        std::back_inserter(cargoSummaries),
+        [](const BaseShip* s)
         {
-            std::cout << inspectable->PerformInspection() << "\n";
-        }
-        else
-        {
-            std::cout << "[Пропуск досмотра] Судно \"" << ship->GetName()
-                << "\" не реализует интерфейс IInspectable (служебный флот).\n";
-        }
+            return s->GetName() + " [" + s->GetCargoType() + ": "
+                + std::to_string(static_cast<int>(s->GetCargoWeight())) + " т]";
+        });
+
+    std::for_each(
+        cargoSummaries.begin(),
+        cargoSummaries.end(),
+        [](const std::string& line) { std::cout << "  -> " << line << "\n"; });
+
+    auto shipsInPortCount = std::count_if(
+        fleetView.begin(),
+        fleetView.end(),
+        [](const BaseShip* s) { return !s->IsAtSea(); });
+
+    std::cout << "\nКоличество судов в порту (std::count_if): " << shipsInPortCount << "\n";
+    std::cout << "Суммарный портовый сбор всего реестра (std::accumulate): "
+        << generalFleet.CalculateTotalRegistryFee() << " у.е.\n";
+
+    const BaseShip* foundShip = generalFleet.FindFirst(
+        [](const BaseShip& s) { return s.GetName() == "Нева-Карго"; });
+    if (foundShip)
+    {
+        std::cout << "Найдено через std::find_if: " << foundShip->GetName()
+            << " (ID #" << foundShip->GetId() << ")\n";
     }
 
-    std::cout << "Конфигурирование объекта\n";
-    BaseShip& targetShip = *fleet[0];
-    std::cout << "До смены стратегии:\n  " << targetShip.Describe() << "\n";
+    PortFee fee1(generalFleet[0].CalculateFinalPortFee());
+    PortFee fee2(generalFleet[1].CalculateFinalPortFee());
+    PortFee totalFee = fee1 + fee2;
+    totalFee += PortFee(150.0);
+    std::cout << "Суммарный сбор через + и +=: " << totalFee << "\n";
 
-    targetShip.SetTariffPolicy(std::make_unique<EcoDiscountTariffPolicy>(0.25));
-    std::cout << "После смены стратегии:\n  " << targetShip.Describe() << "\n";
+    std::cout << "Расчёт с налогом (int): " << CalculateFeeWithTax(1000, 20) << " у.е.\n";
+    std::cout << "Расчёт с налогом (double): " << CalculateFeeWithTax(40500.5, 13.5) << " у.е.\n";
 
-    std::cout << "Исключения\n";
+    generalFleet.PrintSummaryWithTag("ОТЧЁТ-2026");
+    tankerRegistry.PrintSummaryWithTag(42);
 
-    try
-    {
-        std::cout << "-> Попытка загрузить 50 000 т на контейнеровоз:\n";
-        fleet[0]->LoadCargo(50000.0, "Тяжёлое оборудование");
-    }
-    catch (const CargoOverloadException& ex)
-    {
-        std::cout << "[Перехвачено CargoOverloadException] Код #" << ex.GetErrorCode()
-            << " | Судно: " << ex.GetEntityName()
-            << " | Превышение веса: " << ex.GetExcessWeight() << " т"
-            << " | Причина: " << ex.what() << "\n";
-    }
-    catch (const PortOperationException& ex)
-    {
-        std::cout << "[Перехвачено PortOperationException] Код #" << ex.GetErrorCode()
-            << " | Причина: " << ex.what() << "\n";
-    }
-    catch (const std::exception& ex)
-    {
-        std::cout << "[Перехвачено std::exception]: " << ex.what() << "\n";
-    }
-
-    try
-    {
-        std::cout << "\n-> Попытка загрузить груз на лоцманский катер:\n";
-        fleet[2]->LoadCargo(10.0, "Посылки");
-    }
-    catch (const CargoOverloadException& ex)
-    {
-        std::cout << "[Перехвачено CargoOverloadException]: " << ex.what() << "\n";
-    }
-    catch (const PortOperationException& ex)
-    {
-        std::cout << "[Перехвачено PortOperationException] Код #" << ex.GetErrorCode()
-            << " | Судно: " << ex.GetEntityName()
-            << " | Причина: " << ex.what() << "\n";
-    }
-    catch (const std::exception& ex)
-    {
-        std::cout << "[Перехвачено std::exception]: " << ex.what() << "\n";
-    }
-
-    std::cout << "\nЗАВЕРШЕНИЕ ПРОГРАММЫ\n";
+    std::cout << "ЗАВЕРШЕНИЕ ПРОГРАММЫ\n";
     return 0;
 }

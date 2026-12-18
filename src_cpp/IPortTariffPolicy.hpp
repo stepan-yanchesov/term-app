@@ -1,10 +1,36 @@
 #pragma once
 
 #include <memory>
+#include <ostream>
 #include <string>
 
 namespace seaport
 {
+    struct PortFee
+    {
+        double amount{ 0.0 };
+
+        PortFee() = default;
+        explicit PortFee(double val) : amount(val) {}
+
+        PortFee& operator+=(const PortFee& other)
+        {
+            amount += other.amount;
+            return *this;
+        }
+
+        friend PortFee operator+(PortFee lhs, const PortFee& rhs)
+        {
+            lhs += rhs;
+            return lhs;
+        }
+
+        friend std::ostream& operator<<(std::ostream& os, const PortFee& fee)
+        {
+            os << fee.amount << " ó.å.";
+            return os;
+        }
+    };
     class IPortTariffPolicy
     {
     public:
