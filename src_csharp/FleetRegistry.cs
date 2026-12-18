@@ -7,11 +7,13 @@ namespace Seaport
     public class FleetRegistry<T> where T : BaseShip
     {
         private readonly string _registryTitle;
-        private readonly List<T> _ships = new List<T>();
+        private readonly double _heavyCargoThreshold;
+        private readonly List<T> _ships = new();
 
-        public FleetRegistry(string registryTitle)
+        public FleetRegistry(string registryTitle, double heavyCargoThreshold = 1000.0)
         {
             _registryTitle = registryTitle;
+            _heavyCargoThreshold = heavyCargoThreshold;
         }
 
         public string Title => _registryTitle;
@@ -40,6 +42,26 @@ namespace Seaport
 
         public IReadOnlyList<T> GetAll() => _ships.AsReadOnly();
 
+        public int CountHeavyCargoShips()
+        {
+            return _ships.Count(ship => ship.CargoWeight >= _heavyCargoThreshold);
+        }
+
+        public IEnumerable<T> GetSortedByPortFee()
+        {
+            return _ships.OrderBy(ship => ship.CalculateFinalPortFee());
+        }
+
+        public T? FindMinFeeShip() => _ships.MinBy(ship => ship.CalculateFinalPortFee());
+
+        public T? FindMaxFeeShip() => _ships.MaxBy(ship => ship.CalculateFinalPortFee());
+
+        public T? FindFirst(Func<T, bool> predicate) => _ships.FirstOrDefault(predicate);
+
+        public bool HasAnyEmptyShip() => _ships.Any(ship => ship.CargoWeight == 0.0);
+
+        public int RemoveShipsByCondition(Predicate<T> match) => _ships.RemoveAll(match);
+
         public double CalculateTotalRegistryFee()
         {
             return _ships.Sum(s => s.CalculateFinalPortFee());
@@ -50,12 +72,12 @@ namespace Seaport
             Console.WriteLine($"=== Реестр: {_registryTitle} (единиц флота: {_ships.Count}) ===");
             _ships.ForEach(ship => Console.WriteLine($"  * {ship.Describe()}"));
         }
-    }
 
-     public void PrintSummaryWithTag<TTag>(TTag tag)
+        public void PrintSummaryWithTag<TTag>(TTag tag)
         {
             Console.WriteLine($"[{tag}] Реестр \"{_registryTitle}\" | Количество судов: {_ships.Count} | Общий сбор: {CalculateTotalRegistryFee():F2} у.е.");
         }
+    }
 
     public static class FleetAnalytics
     {
