@@ -1,5 +1,21 @@
 namespace Seaport
 {
+    public struct PortFee
+    {
+        public double Amount { get; }
+
+        public PortFee(double amount)
+        {
+            Amount = amount;
+        }
+
+        public static PortFee operator +(PortFee left, PortFee right)
+        {
+            return new PortFee(left.Amount + right.Amount);
+        }
+
+        public override string ToString() => $"{Amount:F2} у.е.";
+    }
     public interface IPortTariffPolicy
     {
         double ApplyTariff(double rawFee);

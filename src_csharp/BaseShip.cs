@@ -139,5 +139,31 @@ namespace Seaport
         {
             return HashCode.Combine(_name, _cargoType);
         }
+
+        public static bool operator ==(BaseShip? left, BaseShip? right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left is null || right is null) return false;
+            return left.Equals(right);
+        }
+
+        public static bool operator !=(BaseShip? left, BaseShip? right)
+        {
+            return !(left == right);
+        }
+
+        public static bool operator <(BaseShip left, BaseShip right)
+        {
+            if (left is null) throw new ArgumentNullException(nameof(left));
+            if (right is null) throw new ArgumentNullException(nameof(right));
+            return left.CalculateFinalPortFee() < right.CalculateFinalPortFee();
+        }
+
+        public static bool operator >(BaseShip left, BaseShip right)
+        {
+            if (left is null) throw new ArgumentNullException(nameof(left));
+            if (right is null) throw new ArgumentNullException(nameof(right));
+            return left.CalculateFinalPortFee() > right.CalculateFinalPortFee();
+        }
     }
 }
