@@ -1,19 +1,21 @@
 #include <algorithm>
 #include <iostream>
 #include <iterator>
+#include <list>
+#include <map>
 #include <memory>
+#include <ranges>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "BaseShip.hpp"
-#include "ContainerShip.hpp"
-#include "Dock.hpp"
+#include "containership.hpp"
 #include "FleetRegistry.hpp"
 #include "IPortTariffPolicy.hpp"
 #include "PilotBoat.hpp"
 #include "Port.hpp"
-#include "Tanker.hpp"
+#include "PortAnalytics.hpp"
+#include "tanker.hpp"
 
 using namespace seaport;
 
@@ -24,113 +26,163 @@ int main()
     auto spbPort = std::make_shared<Port>("Большой порт Санкт-Петербург", 1, 14.5);
     spbPort->OpenPort();
 
-    std::cout << "Обобщённый класс\n";
-    FleetRegistry<BaseShip> generalFleet("Общий флот порта Санкт-Петербург");
-
-    generalFleet.AddShip(std::make_unique<ContainerShip>(
-        "Балтийский Экспресс", 25000.0, 500, 120, spbPort, 24.0));
-    generalFleet.AddShip(std::make_unique<Tanker>(
-        "Северный Поток", 60000.0, 30000.0, "Сырая нефть", 45000.0, true, spbPort,
+    FleetRegistry<BaseShip> fleet("Реестр порта Санкт-Петербург", 20000.0);
+    fleet.AddShip(std::make_unique<ContainerShip>("Балтийский Экспресс", 25000.0, 500, 120, spbPort, 24.0));
+    fleet.AddShip(std::make_unique<Tanker>("Северный Поток", 60000.0, 30000.0, "Сырая нефть", 45000.0, true, spbPort,
         std::make_unique<EcoDiscountTariffPolicy>(0.20)));
-    generalFleet.AddShip(std::make_unique<PilotBoat>(
-        "Лоцман-1", 120.0, 3, spbPort));
-    generalFleet.AddShip(std::make_unique<ContainerShip>(
-        "Нева-Карго", 18000.0, 300, 40, spbPort, 20.0));
+    fleet.AddShip(std::make_unique<PilotBoat>("Лоцман-1", 120.0, 3, spbPort));
+    fleet.AddShip(std::make_unique<ContainerShip>("Нева-Карго", 18000.0, 300, 40, spbPort, 20.0));
 
-    generalFleet.PrintAll();
+    fleet[3].Depart();
 
-    FleetRegistry<Tanker> tankerRegistry("Реестр наливного флота");
-    tankerRegistry.AddShip(std::make_unique<Tanker>(
-        "Арктика-СПГ", 75000.0, 50000.0, "СПГ", 60000.0, true, spbPort));
-    tankerRegistry.AddShip(std::make_unique<Tanker>(
-        "Каспий-Ойл", 22000.0, 15000.0, "Мазут", 18000.0, false, spbPort));
+    std::cout << "\nИсходный реестр судов (std::vector<std::unique_ptr<BaseShip>>)\n";
+    fleet.PrintAll();
 
-    std::cout << "\n";
-    tankerRegistry.PrintAll();
+    fleet.SortByPortFee();
+    std::cout << "\nПосле сортировки по портовому сбору\n";
+    fleet.PrintAll();
 
-    std::cout << "Перегрузка операторов\n";
-    std::cout << "Судно: " << generalFleet[0] << "\n";
-    std::cout << "Судно: " << generalFleet[2] << "\n";
-
-    if (generalFleet[2] < generalFleet[0])
+    if (const auto* minShip = fleet.FindMinFeeShip())
     {
-        std::cout << "-> Сбор судна \"" << generalFleet[2].GetName()
-            << "\" меньше, чем у \"" << generalFleet[0].GetName() << "\".\n";
+        std::cout << "Минимальный сбор (min_element): " << minShip->GetName()
+            << " -> " << minShip->CalculateFinalPortFee() << " у.е.\n";
+    }
+    if (const auto* maxShip = fleet.FindMaxFeeShip())
+    {
+        std::cout << "Максимальный сбор (max_element): " << maxShip->GetName()
+            << " -> " << maxShip->CalculateFinalPortFee() << " у.е.\n";
     }
 
-    ContainerShip copyForCompare("Балтийский Экспресс", 25000.0, 500, 120, spbPort, 24.0);
-    std::cout << "generalFleet[0] == copyForCompare: "
-        << (generalFleet[0] == copyForCompare ? "Равны (true)" : "Не равны (false)") << "\n";
-    std::cout << "generalFleet[0] != generalFleet[1]: "
-        << (generalFleet[0] != generalFleet[1] ? "Различны (true)" : "Одинаковы (false)") << "\n";
-
-    std::vector<const BaseShip*> fleetView = generalFleet.GetView();
-
-    const BaseShip* heaviestShip = FindMaxByMetric(
-        fleetView,
-        [](const BaseShip& s) { return s.GetDisplacement(); });
-
-    if (heaviestShip)
+    if (const auto* bigTanker = fleet.FindFirst([](const BaseShip& s) { return s.GetDisplacement() > 50000.0; }))
     {
-        std::cout << "\n[Шаблонная функция FindMaxByMetric] Самое крупное судно по водоизмещению: "
-            << heaviestShip->GetName() << " (" << heaviestShip->GetDisplacement() << " т)\n";
+        std::cout << "Найдено крупнотоннажное судно (find_if): " << bigTanker->GetName() << "\n";
     }
 
-    std::vector<const BaseShip*> heavyCargoShips;
-    std::copy_if(
-        fleetView.begin(),
-        fleetView.end(),
-        std::back_inserter(heavyCargoShips),
-        [](const BaseShip* s) { return s->GetCargoWeight() > 1000.0; });
+    std::cout << "Есть ли суда в море (any_of): " << (fleet.HasAnyShipAtSea() ? "Да" : "Нет") << "\n";
+    std::cout << "Крупных судов >= 20000 т: " << fleet.CountHeavyShips() << "\n";
 
-    std::cout << "\n--- Фильтрация (std::copy_if): суда с весом груза > 1000 т (найдено: "
-        << heavyCargoShips.size() << ") ---\n";
+    std::list<std::string> mooringQueue{ "Балтийский Экспресс", "Северный Поток", "Нева-Карго" };
+    auto queueIt = std::ranges::find(mooringQueue, std::string{ "Северный Поток" });
+    if (queueIt != mooringQueue.end())
+    {
+        mooringQueue.erase(queueIt);
+    }
+    std::erase(mooringQueue, std::string{ "Нева-Карго" });
 
-    std::vector<std::string> cargoSummaries;
-    std::transform(
-        heavyCargoShips.begin(),
-        heavyCargoShips.end(),
-        std::back_inserter(cargoSummaries),
-        [](const BaseShip* s)
+    std::map<std::string, PortFee> feeLedger;
+    auto view = fleet.GetView();
+    for (const BaseShip* ship : view)
+    {
+        feeLedger[ship->GetName()] = PortFee{ ship->CalculateFinalPortFee() };
+    }
+
+    std::cout << "\nВедомость сборов по алфавиту (std::map)\n";
+    for (const auto& [shipName, fee] : feeLedger)
+    {
+        std::cout << "  " << shipName << ": " << fee << "\n";
+    }
+
+    std::vector<PortFee> allFees;
+    std::ranges::transform(view, std::back_inserter(allFees), [](const BaseShip* s)
         {
-            return s->GetName() + " [" + s->GetCargoType() + ": "
-                + std::to_string(static_cast<int>(s->GetCargoWeight())) + " т]";
+            return PortFee{ s->CalculateFinalPortFee() };
         });
 
-    std::for_each(
-        cargoSummaries.begin(),
-        cargoSummaries.end(),
-        [](const std::string& line) { std::cout << "  -> " << line << "\n"; });
+    std::vector<PortFee> feesBackup;
+    std::ranges::copy(allFees, std::back_inserter(feesBackup));
 
-    auto shipsInPortCount = std::count_if(
-        fleetView.begin(),
-        fleetView.end(),
-        [](const BaseShip* s) { return !s->IsAtSea(); });
+    std::vector<PortFee> highFees;
+    std::ranges::copy_if(allFees, std::back_inserter(highFees), [](const PortFee& f)
+        {
+            return f.amount > 10000.0;
+        });
 
-    std::cout << "\nКоличество судов в порту (std::count_if): " << shipsInPortCount << "\n";
-    std::cout << "Суммарный портовый сбор всего реестра (std::accumulate): "
-        << generalFleet.CalculateTotalRegistryFee() << " у.е.\n";
+    std::cout << "\nПодсчёт через std::span\n";
+    std::cout << "Сумма всех сборов (весь std::vector): " << SumFees(allFees) << "\n";
+    std::cout << "Сумма первых двух сборов (срез span.first(2)): " << SumFees(std::span{ allFees }.first(2)) << "\n";
+    std::cout << "Сумма ставок лоцмана по всем зонам (std::array): " << SumFees(ZONE_PILOTAGE_RATES) << "\n";
 
-    const BaseShip* foundShip = generalFleet.FindFirst(
-        [](const BaseShip& s) { return s.GetName() == "Нева-Карго"; });
-    if (foundShip)
+    std::cout << "\nСуда в порту с грузом > 1000 т (std::views)\n";
+    auto heavyInPortNames = view
+        | std::views::filter([](const BaseShip* s) { return !s->IsAtSea() && s->GetCargoWeight() > 1000.0; })
+        | std::views::transform([](const BaseShip* s) { return s->GetName() + " (" + s->GetCargoType() + ")"; });
+
+    for (const auto& label : heavyInPortNames)
     {
-        std::cout << "Найдено через std::find_if: " << foundShip->GetName()
-            << " (ID #" << foundShip->GetId() << ")\n";
+        std::cout << "  -> " << label << "\n";
     }
 
-    PortFee fee1(generalFleet[0].CalculateFinalPortFee());
-    PortFee fee2(generalFleet[1].CalculateFinalPortFee());
-    PortFee totalFee = fee1 + fee2;
-    totalFee += PortFee(150.0);
-    std::cout << "Суммарный сбор через + и +=: " << totalFee << "\n";
+    std::cout << "\nЗахват переменных по значению и по ссылке\n";
+    double feeLimit = 10000.0;
+    auto countAboveByVal = [feeLimit](const PortFee& f) { return f.amount > feeLimit; };
+    auto countAboveByRef = [&feeLimit](const PortFee& f) { return f.amount > feeLimit; };
 
-    std::cout << "Расчёт с налогом (int): " << CalculateFeeWithTax(1000, 20) << " у.е.\n";
-    std::cout << "Расчёт с налогом (double): " << CalculateFeeWithTax(40500.5, 13.5) << " у.е.\n";
+    feeLimit = 50000.0;
+    std::cout << "Порог изменился с 10000 на 50000:\n";
+    std::cout << "  Захват по значению [feeLimit] (видит 10000): " << std::ranges::count_if(allFees, countAboveByVal) << "\n";
+    std::cout << "  Захват по ссылке   [&feeLimit] (видит 50000): " << std::ranges::count_if(allFees, countAboveByRef) << "\n";
 
-    generalFleet.PrintSummaryWithTag("ОТЧЁТ-2026");
-    tankerRegistry.PrintSummaryWithTag(42);
+    std::cout << "\nРасчёты по сборам\n";
+    std::vector<FeeSettlement> settlements{
+        CashSettlement{ PortFee{ 150.0 } },
+        BankTransferSettlement{ PortFee{ 38200.0 }, "ПП-2026-884" },
+        EcoGrantExemption{ "Зелёная Балтика" }
+    };
 
-    std::cout << "ЗАВЕРШЕНИЕ ПРОГРАММЫ\n";
+    for (const auto& settlement : settlements)
+    {
+        std::visit(Overloaded{
+            [](const CashSettlement& cash) {
+                std::cout << "  Оплата наличными в кассу порта: " << cash.amount << "\n";
+            },
+            [](const BankTransferSettlement& bank) {
+                std::cout << "  Безналичный перевод (" << bank.paymentOrderNumber << "): " << bank.amount << "\n";
+            },
+            [](const EcoGrantExemption& grant) {
+                std::cout << "  Освобождение от сбора по программе: \"" << grant.programName << "\"\n";
+            }
+            }, settlement);
+    }
+
+    PortFee paidTotal{};
+    auto accumulatePaid = [&paidTotal](const auto& item)
+        {
+            if constexpr (requires { item.amount; })
+            {
+                paidTotal += item.amount;
+            }
+        };
+    for (const auto& settlement : settlements)
+    {
+        std::visit(accumulatePaid, settlement);
+    }
+    std::cout << "Итого поступило средств: " << paidTotal << "\n";
+
+    auto printContainer = [](const auto& container, std::string_view header)
+        {
+            std::cout << header << ": [ ";
+            for (const auto& elem : container)
+            {
+                std::cout << elem << "; ";
+            }
+            std::cout << "]\n";
+        };
+
+    std::cout << "\nОбобщённая лямбда для разных контейнеров\n";
+    printContainer(mooringQueue, "Очередь на швартовку (std::list)");
+    printContainer(ZONE_PILOTAGE_RATES, "Ставки лоцмана (std::array)");
+    printContainer(highFees, "Крупные сборы (std::vector)");
+
+    std::cout << "\nstd::function в поле\n";
+    DynamicTariffCalculator calc([](double raw) { return PortFee{ raw }; });
+    std::cout << "Обычный расчёт от 10000: " << calc.Calculate(10000.0) << "\n";
+
+    calc.SetTariffRule([](double raw) { return PortFee{ raw * 0.7 }; });
+    std::cout << "После смены лямбды (ночной тариф -30%): " << calc.Calculate(10000.0) << "\n";
+
+    std::size_t removedCount = fleet.RemoveShipsAtSea();
+    std::cout << "\nУдалено судов, ушедших в рейс (std::erase_if): " << removedCount
+        << ". Осталось в порту: " << fleet.Count() << "\n";
+
     return 0;
 }

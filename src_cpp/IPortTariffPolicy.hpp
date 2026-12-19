@@ -1,5 +1,7 @@
 #pragma once
 
+#include <compare>
+#include <functional>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -25,12 +27,43 @@ namespace seaport
             return lhs;
         }
 
+        friend PortFee operator*(PortFee lhs, double factor)
+        {
+            lhs.amount *= factor;
+            return lhs;
+        }
+
+        auto operator<=>(const PortFee&) const = default;
+
         friend std::ostream& operator<<(std::ostream& os, const PortFee& fee)
         {
             os << fee.amount << " ó.å.";
             return os;
         }
     };
+
+    class DynamicTariffCalculator
+    {
+    private:
+        std::function<PortFee(double)> m_tariffRule{};
+
+    public:
+        explicit DynamicTariffCalculator(std::function<PortFee(double)> rule)
+            : m_tariffRule(std::move(rule))
+        {
+        }
+
+        void SetTariffRule(std::function<PortFee(double)> rule)
+        {
+            m_tariffRule = std::move(rule);
+        }
+
+        [[nodiscard]] PortFee Calculate(double baseFee) const
+        {
+            return m_tariffRule(baseFee);
+        }
+    };
+
     class IPortTariffPolicy
     {
     public:
