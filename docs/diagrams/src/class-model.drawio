@@ -1,0 +1,171 @@
+<mxfile host="Electron">
+  <diagram id="class-seaport" name="Class Diagram">
+    <mxGraphModel dx="1559" dy="1117" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c_port" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="&lt;b&gt;Port&lt;/b&gt;&#xa;---&#xa;- _portName : string&#xa;---&#xa;+ OpenPort() : void&#xa;+ RegisterShip(in ship : BaseShip) : void&#xa;+ DockShipInPort(in ship : BaseShip) : void&#xa;+ FreePortDock() : void&#xa;+ ToString() : string {query}" vertex="1">
+          <mxGeometry height="145" width="240" x="60" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="c_dock" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="&lt;b&gt;Dock&lt;/b&gt;&#xa;---&#xa;- _dockNumber : int&#xa;- _maxDepth : double&#xa;---&#xa;+ MoorShip(in ship : BaseShip) : void&#xa;+ ReleaseShip() : void&#xa;+ ToString() : string {query}" vertex="1">
+          <mxGeometry height="130" width="240" x="60" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="c_ship" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="&lt;i&gt;&lt;b&gt;BaseShip&lt;/b&gt;&lt;/i&gt; {abstract}&#xa;---&#xa;- &lt;u&gt;_shipCounter : int = 0&lt;/u&gt;&#xa;- _id : int {readOnly}&#xa;- _name : string&#xa;- _cargoType : string&#xa;# _cargoWeight : double&#xa;---&#xa;+ &lt;u&gt;GetTotalShipsCreated() : int {query}&lt;/u&gt;&#xa;# FormatHeader() : string {query}&#xa;+ &lt;i&gt;CalculatePortFee() : double {abstract}&lt;/i&gt;&#xa;+ &lt;i&gt;DeepCopy() : BaseShip {abstract}&lt;/i&gt;&#xa;+ &lt;i&gt;LoadCargo(in amount : double, in cargoType : string) : void {abstract}&lt;/i&gt;&#xa;+ UnloadCargo(in amount : double) : void&#xa;+ Describe() : string {query}&#xa;+ CalculateFinalPortFee() : double {query}&#xa;+ Refuel() : void&#xa;+ DockAtCurrentPort() : void" vertex="1">
+          <mxGeometry height="270" width="330" x="460" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="n_ship" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=12;align=left;spacingLeft=6;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" value="{cargoWeight &gt;= 0}" vertex="1">
+          <mxGeometry height="35" width="150" x="545" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ln_ship" edge="1" parent="1" source="n_ship" style="endArrow=none;dashed=1;html=1;" target="c_ship">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_cont" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="&lt;b&gt;ContainerShip&lt;/b&gt;&#xa;---&#xa;- _maxContainers : int {readOnly}&#xa;- _currentContainers : int&#xa;- _standardContainerWeight : double {readOnly}&#xa;- _inspectionCleared : bool&#xa;---&#xa;+ CalculatePortFee() : double {query}&#xa;+ DeepCopy() : BaseShip&#xa;+ Describe() : string {query}&#xa;+ LoadCargo(in amount : double, in cargoType : string) : void&#xa;+ UnloadCargo(in amount : double) : void&#xa;+ PerformInspection() : string" vertex="1">
+          <mxGeometry height="190" width="300" x="190" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="n_cont" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=12;align=left;spacingLeft=6;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" value="{0 &lt;= currentContainers &lt;= maxContainers}" vertex="1">
+          <mxGeometry height="35" width="245" x="217.5" y="755" as="geometry" />
+        </mxCell>
+        <mxCell id="ln_cont" edge="1" parent="1" source="n_cont" style="endArrow=none;dashed=1;html=1;" target="c_cont">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_tank" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="&lt;b&gt;Tanker&lt;/b&gt;&#xa;---&#xa;- _tankCapacity : double {readOnly}&#xa;- _hasDoubleHull : bool {readOnly}&#xa;- _inspectionCleared : bool&#xa;---&#xa;+ CalculatePortFee() : double {query}&#xa;+ DeepCopy() : BaseShip&#xa;+ Describe() : string {query}&#xa;+ LoadCargo(in amount : double, in cargoType : string) : void&#xa;+ PerformInspection() : string" vertex="1">
+          <mxGeometry height="175" width="290" x="520" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="n_tank" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=12;align=left;spacingLeft=6;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" value="{cargoWeight &lt;= tankCapacity}&#xa;{однокорпусный гружёный танкер не проходит досмотр}" vertex="1">
+          <mxGeometry height="45" width="250" x="540" y="745" as="geometry" />
+        </mxCell>
+        <mxCell id="ln_tank" edge="1" parent="1" source="n_tank" style="endArrow=none;dashed=1;html=1;" target="c_tank">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_pilot" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="&lt;b&gt;PilotBoat&lt;/b&gt;&#xa;---&#xa;- _pilotsOnBoard : int {readOnly}&#xa;---&#xa;+ CalculatePortFee() : double {query}&#xa;+ DeepCopy() : BaseShip&#xa;+ Describe() : string {query}&#xa;+ LoadCargo(in amount : double, in cargoType : string) : void" vertex="1">
+          <mxGeometry height="145" width="280" x="840" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="i_insp" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="«interface» &lt;b&gt;IInspectable&lt;/b&gt;&#xa;---&#xa;+ PerformInspection() : string&#xa;+ IsInspectionPassed() : bool {query}" vertex="1">
+          <mxGeometry height="75" width="230" x="380" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="i_tar" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="«interface» &lt;b&gt;IPortTariffPolicy&lt;/b&gt;&#xa;---&#xa;+ ApplyTariff(in rawFee : double) : double {query}&#xa;+ PolicyName() : string {query}" vertex="1">
+          <mxGeometry height="75" width="250" x="1000" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="c_std" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="&lt;b&gt;StandardTariffPolicy&lt;/b&gt;&#xa;---&#xa;+ ApplyTariff(in rawFee : double) : double {query}&#xa;+ PolicyName() : string {query}" vertex="1">
+          <mxGeometry height="75" width="230" x="900" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="c_eco" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;fontSize=11;" value="&lt;b&gt;EcoDiscountTariffPolicy&lt;/b&gt;&#xa;---&#xa;- _discountRate : double {readOnly}&#xa;---&#xa;+ ApplyTariff(in rawFee : double) : double {query}&#xa;+ PolicyName() : string {query}" vertex="1">
+          <mxGeometry height="110" width="240" x="1160" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="r_pd" edge="1" parent="1" source="c_port" style="endArrow=none;startArrow=diamond;startFill=1;html=1;edgeStyle=orthogonalEdgeStyle;fontSize=11;" target="c_dock" value="содержит">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m_pd1" connectable="0" parent="r_pd" style="edgeLabel;html=1;fontSize=11;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.7" y="-12" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_pd2" connectable="0" parent="r_pd" style="edgeLabel;html=1;fontSize=11;" value="1 mainDock" vertex="1">
+          <mxGeometry relative="1" x="0.7" y="-32" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r_sp" edge="1" parent="1" source="c_ship" style="endArrow=open;html=1;edgeStyle=orthogonalEdgeStyle;fontSize=11;" target="c_port" value="приписано к">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m_sp1" connectable="0" parent="r_sp" style="edgeLabel;html=1;fontSize=11;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.8" y="-12" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_sp2" connectable="0" parent="r_sp" style="edgeLabel;html=1;fontSize=11;" value="1 homePort" vertex="1">
+          <mxGeometry relative="1" x="0.75" y="14" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r_ds" edge="1" parent="1" source="c_dock" style="endArrow=open;html=1;edgeStyle=orthogonalEdgeStyle;fontSize=11;" target="c_ship" value="швартует">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="370" y="465" />
+              <mxPoint x="370" y="330" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_ds1" connectable="0" parent="r_ds" style="edgeLabel;html=1;fontSize=11;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.85" y="-12" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_ds2" connectable="0" parent="r_ds" style="edgeLabel;html=1;fontSize=11;" value="0..1 currentShip" vertex="1">
+          <mxGeometry relative="1" x="0.8" y="14" as="geometry">
+            <mxPoint x="-61" y="-11" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r_st" edge="1" parent="1" source="c_ship" style="endArrow=open;html=1;edgeStyle=orthogonalEdgeStyle;fontSize=11;" target="i_tar" value="тарифицируется по">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m_st1" connectable="0" parent="r_st" style="edgeLabel;html=1;fontSize=11;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.8" y="-12" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m_st2" connectable="0" parent="r_st" style="edgeLabel;html=1;fontSize=11;" value="1 tariffPolicy" vertex="1">
+          <mxGeometry relative="1" x="0.75" y="14" as="geometry">
+            <mxPoint x="-45" y="-13" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="g_cont" edge="1" parent="1" source="c_cont" style="endArrow=block;endFill=0;html=1;edgeStyle=orthogonalEdgeStyle;" target="c_ship">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="340" y="470" />
+              <mxPoint x="625" y="470" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="g_tank" edge="1" parent="1" source="c_tank" style="endArrow=block;endFill=0;html=1;edgeStyle=orthogonalEdgeStyle;" target="c_ship">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="665" y="470" />
+              <mxPoint x="625" y="470" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="g_pilot" edge="1" parent="1" source="c_pilot" style="endArrow=block;endFill=0;html=1;edgeStyle=orthogonalEdgeStyle;" target="c_ship">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="980" y="470" />
+              <mxPoint x="625" y="470" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rl_ci" edge="1" parent="1" source="c_cont" style="endArrow=block;endFill=0;dashed=1;html=1;edgeStyle=orthogonalEdgeStyle;" target="i_insp">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="160" y="635" />
+              <mxPoint x="160" y="888" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rl_ti" edge="1" parent="1" source="c_tank" style="endArrow=block;endFill=0;dashed=1;html=1;edgeStyle=orthogonalEdgeStyle;" target="i_insp">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="820" y="680" />
+              <mxPoint x="820" y="888" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rl_st" edge="1" parent="1" source="c_std" style="endArrow=block;endFill=0;dashed=1;html=1;edgeStyle=orthogonalEdgeStyle;" target="i_tar">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1015" y="290" />
+              <mxPoint x="1125" y="290" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rl_et" edge="1" parent="1" source="c_eco" style="endArrow=block;endFill=0;dashed=1;html=1;edgeStyle=orthogonalEdgeStyle;" target="i_tar">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1280" y="290" />
+              <mxPoint x="1125" y="290" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
